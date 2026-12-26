@@ -1,6 +1,7 @@
 import Image from "next/image";
 import type { Metadata } from "next";
-import { getGitHubUser, getGitHubRepos } from "@/lib/github";
+import { getGitHubUser } from "@/lib/github";
+import { formatNumber } from "@/lib/format";
 import RepoList from "@/app/components/RepoList";
 import { Suspense } from "react";
 import LanguageStats from "@/app/components/LanguageStats";
@@ -13,15 +14,6 @@ interface UserPageProps {
   }>;
 }
 
-interface GitHubUser {
-  login: string;
-  name: string;
-  avatar_url: string;
-  bio: string;
-  followers: number;
-  following: number;
-  public_repos: number;
-}
 function RepoSkeleton() {
   return (
     <div className="mt-10 space-y-4">
@@ -80,14 +72,7 @@ export async function generateMetadata(
 
 export default async function UserPage({ params }: UserPageProps) {
   const { username } = await params;
-
-  let user: GitHubUser;
-  try {
-    user = await getGitHubUser(username);
-  } catch (error) {
-    // Re-throw to let error boundary handle it
-    throw error;
-  }
+  const user = await getGitHubUser(username);
 
   return (
     <div>
@@ -106,7 +91,7 @@ export default async function UserPage({ params }: UserPageProps) {
 
         {/* Profile Info */}
         <div className="flex-1">
-          <h2 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
+          <h2 className="text-4xl font-bold bg-linear-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent mb-2">
             {user.name ?? user.login}
           </h2>
           <p className="text-gray-400 mb-3 text-lg">@{user.login}</p>
@@ -119,21 +104,21 @@ export default async function UserPage({ params }: UserPageProps) {
             <div className="flex items-center gap-2">
               <span className="text-2xl">👥</span>
               <div>
-                <div className="font-bold text-lg text-gray-100">{user.followers.toLocaleString()}</div>
+                <div className="font-bold text-lg text-gray-100">{formatNumber(user.followers)}</div>
                 <div className="text-gray-400 text-xs">followers</div>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-2xl">🔗</span>
               <div>
-                <div className="font-bold text-lg text-gray-100">{user.following.toLocaleString()}</div>
+                <div className="font-bold text-lg text-gray-100">{formatNumber(user.following)}</div>
                 <div className="text-gray-400 text-xs">following</div>
               </div>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-2xl">📦</span>
               <div>
-                <div className="font-bold text-lg text-gray-100">{user.public_repos.toLocaleString()}</div>
+                <div className="font-bold text-lg text-gray-100">{formatNumber(user.public_repos)}</div>
                 <div className="text-gray-400 text-xs">repositories</div>
               </div>
             </div>

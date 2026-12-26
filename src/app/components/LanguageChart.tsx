@@ -3,16 +3,16 @@
 import { motion } from "framer-motion";
 
 const COLORS = [
-  { start: "#facc15", end: "#f97316" }, // JS yellow-orange
-  { start: "#3b82f6", end: "#6366f1" }, // TS blue-indigo
-  { start: "#22c55e", end: "#16a34a" }, // Python green
-  { start: "#06b6d4", end: "#0ea5e9" }, // Go cyan
-  { start: "#a855f7", end: "#ec4899" }, // Other purple-pink
-  { start: "#f43f5e", end: "#e11d48" }, // Rose
-  { start: "#14b8a6", end: "#0d9488" }, // Teal
-  { start: "#f59e0b", end: "#d97706" }, // Amber
-  { start: "#8b5cf6", end: "#7c3aed" }, // Violet
-  { start: "#ef4444", end: "#dc2626" }, // Red
+  { start: "#facc15", end: "#f97316" },
+  { start: "#3b82f6", end: "#6366f1" },
+  { start: "#22c55e", end: "#16a34a" },
+  { start: "#06b6d4", end: "#0ea5e9" },
+  { start: "#a855f7", end: "#ec4899" },
+  { start: "#f43f5e", end: "#e11d48" },
+  { start: "#14b8a6", end: "#0d9488" },
+  { start: "#f59e0b", end: "#d97706" },
+  { start: "#8b5cf6", end: "#7c3aed" },
+  { start: "#ef4444", end: "#dc2626" },
 ];
 
 interface DataItem {
@@ -21,9 +21,12 @@ interface DataItem {
 }
 
 export default function LanguageChart({ data }: { data: DataItem[] }) {
-  const total = data.reduce((sum, d) => sum + d.value, 0);
-  const sortedData = [...data].sort((a, b) => b.value - a.value).slice(0, 10);
-  const maxValue = sortedData.length > 0 ? sortedData[0].value : 1;
+  const safeData = Array.isArray(data) ? data : [];
+  const total = safeData.reduce((sum, d) => sum + (d.value || 0), 0);
+  const sortedData = [...safeData]
+    .sort((a, b) => (b.value || 0) - (a.value || 0))
+    .slice(0, 10);
+  const maxValue = Math.max(sortedData[0]?.value || 0, 1);
 
   return (
     <motion.div
@@ -33,8 +36,9 @@ export default function LanguageChart({ data }: { data: DataItem[] }) {
       className="h-96 w-full overflow-y-auto space-y-3 pr-2"
     >
       {sortedData.map((item, index) => {
-        const percentage = (item.value / total) * 100;
-        const barWidth = (item.value / maxValue) * 100;
+        const val = item.value || 0;
+        const percentage = total > 0 ? (val / total) * 100 : 0;
+        const barWidth = (val / maxValue) * 100;
         const color = COLORS[index % COLORS.length];
 
         return (
@@ -49,39 +53,53 @@ export default function LanguageChart({ data }: { data: DataItem[] }) {
               <div className="flex items-center gap-2">
                 <div
                   className="w-3 h-3 rounded-full"
-                  style={{ background: `linear-gradient(135deg, ${color.start}, ${color.end})` }}
+                  style={{
+                    background: `linear-gradient(135deg, ${color.start}, ${color.end})`,
+                  }}
                 />
                 <span className="font-medium text-sm text-gray-200">
                   {item.name}
                 </span>
               </div>
               <div className="flex items-center gap-3 text-xs text-gray-400">
-                <span>{item.value} repos</span>
-                <span className="text-blue-400 font-semibold">{percentage.toFixed(1)}%</span>
+                <span>{val} repos</span>
+                <span className="text-blue-400 font-semibold">
+                  {percentage.toFixed(1)}%
+                </span>
               </div>
             </div>
             <div className="relative h-6 bg-gray-800/50 rounded-lg overflow-hidden">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${barWidth}%` }}
-                transition={{ delay: index * 0.05 + 0.2, duration: 0.5, ease: "easeOut" }}
+                transition={{
+                  delay: index * 0.05 + 0.2,
+                  duration: 0.5,
+                  ease: "easeOut",
+                }}
                 className="h-full rounded-lg relative overflow-hidden"
                 style={{
                   background: `linear-gradient(90deg, ${color.start}, ${color.end})`,
                 }}
               >
-                <div
+                <motion.div
                   className="absolute inset-0 opacity-30"
                   style={{
-                    background: `linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)`,
-                    animation: 'shimmer 2s infinite',
+                    background:
+                      "linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent)",
+                  }}
+                  initial={{ x: "-100%" }}
+                  animate={{ x: "100%" }}
+                  transition={{
+                    duration: 2,
+                    repeat: Infinity,
+                    ease: "linear",
                   }}
                 />
               </motion.div>
-              {/* Value label inside bar */}
               {barWidth > 20 && (
                 <span className="absolute left-2 top-1/2 -translate-y-1/2 text-xs font-bold text-white/90">
-                  {item.value}
+                  {val}
                 </span>
               )}
             </div>
@@ -94,13 +112,6 @@ export default function LanguageChart({ data }: { data: DataItem[] }) {
           No language data available
         </div>
       )}
-
-      <style jsx>{`
-        @keyframes shimmer {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
-        }
-      `}</style>
     </motion.div>
   );
 }

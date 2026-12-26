@@ -1,4 +1,5 @@
 import { getRepoDetails, getPRStats, getIssues, getReleases, getContributors } from "@/lib/github";
+import { formatDateUTC } from "@/lib/format";
 import RepoDetailStats from "@/app/components/RepoDetailStats";
 import PRAnalytics from "@/app/components/PRAnalytics";
 import IssueTracker from "@/app/components/IssueTracker";
@@ -37,7 +38,7 @@ export default async function RepoPage({ params }: RepoPageProps) {
       <div className="text-center py-20">
         <p className="text-gray-300 text-lg mb-4">Repository not found</p>
         <Link
-          href={`/user/${username}`}
+          href={`/user/${encodeURIComponent(username)}`}
           className="text-blue-400 hover:text-blue-300"
         >
           Back to profile
@@ -52,7 +53,7 @@ export default async function RepoPage({ params }: RepoPageProps) {
       <div className="flex items-center justify-between">
         <div>
           <Link
-            href={`/user/${username}`}
+            href={`/user/${encodeURIComponent(username)}`}
             className="text-blue-400 hover:text-blue-300 text-sm mb-2 inline-block"
           >
             ← Back to {username}
@@ -101,7 +102,7 @@ export default async function RepoPage({ params }: RepoPageProps) {
         <LiquidGlassCard className="p-6" draggable={false}>
           <h3 className="text-xl font-bold mb-4 text-gray-100">Recent Releases</h3>
           <div className="space-y-4">
-            {releases.slice(0, 10).map((release: any) => (
+            {releases.slice(0, 10).map((release) => (
               <div
                 key={release.id}
                 className="p-4 rounded-lg bg-gray-900/50 border border-gray-700"
@@ -111,7 +112,7 @@ export default async function RepoPage({ params }: RepoPageProps) {
                     {release.tag_name}
                   </h4>
                   <span className="text-sm text-gray-400">
-                    {new Date(release.published_at).toLocaleDateString()}
+                    {formatDateUTC(release.published_at)}
                   </span>
                 </div>
                 {release.body && (

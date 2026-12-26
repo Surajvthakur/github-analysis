@@ -10,10 +10,10 @@ import {
   CartesianGrid,
   Tooltip,
   ResponsiveContainer,
-  Legend,
 } from "recharts";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useId, useMemo, useState } from "react";
+import { formatNumber } from "@/lib/format";
 
 interface StarHistoryProps {
   repos: Array<{
@@ -23,32 +23,62 @@ interface StarHistoryProps {
   }>;
 }
 
+interface StarTooltipPayload {
+  value?: number;
+  color?: string;
+  payload?: { fullName?: string };
+}
+
+function StarTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: StarTooltipPayload[];
+  label?: string;
+}) {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0];
+  return (
+    <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
+      <p className="font-semibold mb-2 text-gray-100">
+        {item.payload?.fullName || label}
+      </p>
+      <p className="text-sm" style={{ color: item.color || "#f59e0b" }}>
+        Stars: {formatNumber(item.value)}
+      </p>
+    </div>
+  );
+}
+
 export default function StarHistory({ repos }: StarHistoryProps) {
   const [view, setView] = useState<"line" | "area">("area");
+  const rawId = useId();
+  const idPrefix = rawId.replace(/:/g, "");
 
-  // Sort by stars and take top 10
-  const topRepos = repos
-    .sort((a, b) => b.stargazers_count - a.stargazers_count)
-    .slice(0, 10)
-    .map((repo) => ({
-      name: repo.name.length > 15 ? repo.name.substring(0, 15) + "..." : repo.name,
-      stars: repo.stargazers_count,
-      fullName: repo.name,
-    }));
+  const topRepos = useMemo(() => {
+    const safeRepos = Array.isArray(repos) ? repos : [];
+    return [...safeRepos]
+      .sort((a, b) => (b.stargazers_count || 0) - (a.stargazers_count || 0))
+      .slice(0, 10)
+      .map((repo) => ({
+        name:
+          repo.name.length > 15
+            ? `${repo.name.slice(0, 15)}...`
+            : repo.name,
+        stars: repo.stargazers_count || 0,
+        fullName: repo.name,
+      }));
+  }, [repos]);
 
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
-          <p className="font-semibold mb-2 text-gray-100">{label}</p>
-          <p className="text-sm text-gray-200" style={{ color: payload[0].color }}>
-            Stars: {payload[0].value.toLocaleString()}
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
+  if (topRepos.length === 0) {
+    return (
+      <div className="w-full h-80 flex items-center justify-center text-gray-400">
+        No repositories available.
+      </div>
+    );
+  }
 
   return (
     <motion.div
@@ -58,9 +88,12 @@ export default function StarHistory({ repos }: StarHistoryProps) {
       className="w-full"
     >
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-xl font-bold text-gray-100">Top Repositories by Stars</h3>
+        <h3 className="text-xl font-bold text-gray-100">
+          Top Repositories by Stars
+        </h3>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => setView("line")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "line"
@@ -71,6 +104,7 @@ export default function StarHistory({ repos }: StarHistoryProps) {
             Line
           </button>
           <button
+            type="button"
             onClick={() => setView("area")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "area"
@@ -86,8 +120,15 @@ export default function StarHistory({ repos }: StarHistoryProps) {
       <div className="h-80">
         {view === "line" ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={topRepos} margin={{ top: 5, right: 30, left: 20, bottom: 60 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" opacity={0.3} />
+            <LineChart
+              data={topRepos}
+              margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#4b5563"
+                opacity={0.3}
+              />
               <XAxis
                 dataKey="name"
                 angle={-45}
@@ -96,7 +137,7 @@ export default function StarHistory({ repos }: StarHistoryProps) {
                 tick={{ fontSize: 12, fill: "#9ca3af" }}
               />
               <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<StarTooltip />} />
               <Line
                 type="monotone"
                 dataKey="stars"
@@ -109,14 +150,27 @@ export default function StarHistory({ repos }: StarHistoryProps) {
           </ResponsiveContainer>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={topRepos} margin={{ top: 5, right: 30, left: 20, bottom: 60 }}>
+            <AreaChart
+              data={topRepos}
+              margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
+            >
               <defs>
-                <linearGradient id="colorStars" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient
+                  id={`starHistoryFill-${idPrefix}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
                   <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.8} />
                   <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" opacity={0.3} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#4b5563"
+                opacity={0.3}
+              />
               <XAxis
                 dataKey="name"
                 angle={-45}
@@ -125,13 +179,13 @@ export default function StarHistory({ repos }: StarHistoryProps) {
                 tick={{ fontSize: 12, fill: "#9ca3af" }}
               />
               <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<StarTooltip />} />
               <Area
                 type="monotone"
                 dataKey="stars"
                 stroke="#f59e0b"
                 fillOpacity={1}
-                fill="url(#colorStars)"
+                fill={`url(#starHistoryFill-${idPrefix})`}
               />
             </AreaChart>
           </ResponsiveContainer>

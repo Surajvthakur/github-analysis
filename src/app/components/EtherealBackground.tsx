@@ -8,7 +8,7 @@ export default function EtherealBackground() {
       <EtherealShadow
         color="rgba(128, 128, 128, 1)"
         animation={{ scale: 100, speed: 100 }}
-        noise={{ opacity: 100, scale: 1 }}
+        noise={{ opacity: 0.12, scale: 1 }}
         sizing="fill"
         showText={false}
         style={{ width: "100%", height: "100%" }}

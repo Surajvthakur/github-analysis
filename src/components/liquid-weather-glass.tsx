@@ -1,7 +1,9 @@
 'use client';
-import React, { useState } from 'react';
-import { motion } from 'motion/react';
-import {cn} from "@/lib/utils"
+import React, { useId, useState } from 'react';
+import { motion } from 'framer-motion';
+import { cn } from '@/lib/utils';
+
+type Intensity = 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
 
 interface LiquidGlassCardProps {
   children: React.ReactNode;
@@ -13,15 +15,15 @@ interface LiquidGlassCardProps {
   expandedWidth?: string;
   expandedHeight?: string;
   blurIntensity?: 'sm' | 'md' | 'lg' | 'xl';
-  shadowIntensity?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  shadowIntensity?: Intensity;
   borderRadius?: string;
-  glowIntensity?: 'none' | 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  glowIntensity?: Intensity;
 }
 
 export const LiquidGlassCard = ({
   children,
   className = '',
-  draggable = true,
+  draggable = false,
   expandable = false,
   width,
   height,
@@ -31,15 +33,15 @@ export const LiquidGlassCard = ({
   borderRadius = '32px',
   glowIntensity = 'sm',
   shadowIntensity = 'md',
-  ...props
 }: LiquidGlassCardProps) => {
   const [isExpanded, setIsExpanded] = useState(false);
+  const rawId = useId();
+  const filterId = `glass-blur-${rawId.replace(/:/g, '')}`;
 
   const handleToggleExpansion = (e: React.MouseEvent<HTMLDivElement>) => {
     if (!expandable) return;
-    // Don't toggle if clicking on interactive elements
     if ((e.target as Element).closest('a, button, input, select, textarea')) return;
-    setIsExpanded(!isExpanded);
+    setIsExpanded((prev) => !prev);
   };
 
   const blurClasses = {
@@ -49,7 +51,7 @@ export const LiquidGlassCard = ({
     xl: 'backdrop-blur-xl',
   };
 
-  const shadowStyles = {
+  const shadowStyles: Record<Intensity, string> = {
     none: 'inset 0 0 0 0 rgba(255, 255, 255, 0)',
     xs: 'inset 1px 1px 1px 0 rgba(255, 255, 255, 0.3), inset -1px -1px 1px 0 rgba(255, 255, 255, 0.3)',
     sm: 'inset 2px 2px 2px 0 rgba(255, 255, 255, 0.35), inset -2px -2px 2px 0 rgba(255, 255, 255, 0.35)',
@@ -60,7 +62,7 @@ export const LiquidGlassCard = ({
       'inset 8px 8px 8px 0 rgba(255, 255, 255, 0.6), inset -8px -8px 8px 0 rgba(255, 255, 255, 0.6)',
   };
 
-  const glowStyles = {
+  const glowStyles: Record<Intensity, string> = {
     none: '0 4px 4px rgba(0, 0, 0, 0.05), 0 0 12px rgba(0, 0, 0, 0.05)',
     xs: '0 4px 4px rgba(0, 0, 0, 0.15), 0 0 12px rgba(0, 0, 0, 0.08), 0 0 16px rgba(255, 255, 255, 0.05)',
     sm: '0 4px 4px rgba(0, 0, 0, 0.15), 0 0 12px rgba(0, 0, 0, 0.08), 0 0 24px rgba(255, 255, 255, 0.1)',
@@ -84,51 +86,52 @@ export const LiquidGlassCard = ({
       }
     : undefined;
 
-  const containerTransition = expandable
-    ? {
-        duration: 0.4,
-        ease: "easeInOut" as const,
-      }
-    : undefined;
+  const containerStyle: React.CSSProperties = {
+    borderRadius,
+    ...(width && !expandable ? { width } : {}),
+    ...(height && !expandable ? { height } : {}),
+  };
 
-  const MotionComponent = draggable || expandable ? motion.div : 'div';
+  const sharedClassName = cn(
+    'relative',
+    draggable ? 'cursor-grab active:cursor-grabbing' : '',
+    expandable ? 'cursor-pointer' : '',
+    className
+  );
 
-  const motionProps =
-    draggable || expandable
-      ? {
-          variants: expandable ? containerVariants : undefined,
-          animate: expandable
-            ? isExpanded
-              ? 'expanded'
-              : 'collapsed'
-            : undefined,
-          transition: expandable ? containerTransition : undefined,
-          onClick: expandable ? handleToggleExpansion : undefined,
-          drag: draggable,
-          dragConstraints: draggable
-            ? { left: 0, right: 0, top: 0, bottom: 0 }
-            : undefined,
-          dragElastic: draggable ? 0.3 : undefined,
-          dragTransition: draggable
-            ? {
-                bounceStiffness: 300,
-                bounceDamping: 10,
-                power: 0.3,
-              }
-            : undefined,
-          whileDrag: draggable ? { scale: 1.02 } : undefined,
-          whileHover: { scale: 1.01 },
-          whileTap: { scale: 0.98 },
-        }
-      : {};
+  const layers = (
+    <>
+      <div
+        className={`absolute inset-0 ${blurClasses[blurIntensity]} z-0`}
+        style={{
+          borderRadius,
+          filter: `url(#${filterId})`,
+        }}
+      />
+      <div
+        className='absolute inset-0 z-10 pointer-events-none'
+        style={{
+          borderRadius,
+          boxShadow: glowStyles[glowIntensity],
+        }}
+      />
+      <div
+        className='absolute inset-0 z-20 pointer-events-none'
+        style={{
+          borderRadius,
+          boxShadow: shadowStyles[shadowIntensity],
+        }}
+      />
+      <div className='relative z-30'>{children}</div>
+    </>
+  );
 
   return (
     <>
-      {/* Hidden SVG Filter */}
-      <svg className='hidden'>
+      <svg className='hidden' aria-hidden='true'>
         <defs>
           <filter
-            id='glass-blur'
+            id={filterId}
             x='0'
             y='0'
             width='100%'
@@ -151,49 +154,33 @@ export const LiquidGlassCard = ({
           </filter>
         </defs>
       </svg>
-      <MotionComponent
-        className={cn(
-          `relative ${draggable ? 'cursor-grab active:cursor-grabbing' : ''} ${expandable ? 'cursor-pointer' : ''}`,
-          className
-        )}
-        style={{
-          borderRadius,
-          ...(width && !expandable && { width }),
-          ...(height && !expandable && { height }),
-        }}
-        {...motionProps}
-        {...props}
-      >
-        {/* Bend Layer (Backdrop blur with distortion) */}
-        <div
-          className={`absolute inset-0 ${blurClasses[blurIntensity]} z-0`}
-          style={{
-            borderRadius,
-            filter: 'url(#glass-blur)',
-          }}
-        />
-
-        {/* Face Layer (Main shadow and glow) */}
-        <div
-          className='absolute inset-0 z-10'
-          style={{
-            borderRadius,
-            boxShadow: glowStyles[glowIntensity],
-          }}
-        />
-
-        {/* Edge Layer (Inner highlights) */}
-        <div
-          className='absolute inset-0 z-20'
-          style={{
-            borderRadius,
-            boxShadow: shadowStyles[shadowIntensity],
-          }}
-        />
-
-        {/* Content */}
-        <div className={cn('relative z-30')}>{children}</div>
-      </MotionComponent>
+      {draggable || expandable ? (
+        <motion.div
+          className={sharedClassName}
+          style={containerStyle}
+          variants={containerVariants}
+          animate={expandable ? (isExpanded ? 'expanded' : 'collapsed') : undefined}
+          transition={expandable ? { duration: 0.4, ease: 'easeInOut' } : undefined}
+          onClick={expandable ? handleToggleExpansion : undefined}
+          drag={draggable}
+          dragConstraints={draggable ? { left: 0, right: 0, top: 0, bottom: 0 } : undefined}
+          dragElastic={draggable ? 0.3 : undefined}
+          dragTransition={
+            draggable
+              ? { bounceStiffness: 300, bounceDamping: 10, power: 0.3 }
+              : undefined
+          }
+          whileDrag={draggable ? { scale: 1.02 } : undefined}
+          whileHover={{ scale: 1.01 }}
+          whileTap={{ scale: 0.98 }}
+        >
+          {layers}
+        </motion.div>
+      ) : (
+        <div className={sharedClassName} style={containerStyle}>
+          {layers}
+        </div>
+      )}
     </>
   );
 };

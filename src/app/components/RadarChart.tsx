@@ -21,34 +21,55 @@ interface SkillRadarChartProps {
   }>;
 }
 
+interface RadarTooltipPayload {
+  name?: string;
+  value?: number;
+  color?: string;
+  payload?: { language?: string };
+}
+
+function SkillRadarTooltip({
+  active,
+  payload,
+}: {
+  active?: boolean;
+  payload?: RadarTooltipPayload[];
+}) {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
+      <p className="font-semibold mb-2 text-gray-100">
+        {payload[0].payload?.language}
+      </p>
+      {payload.map((entry, index) => (
+        <p
+          key={`${entry.name}-${index}`}
+          style={{ color: entry.color }}
+          className="text-sm text-gray-200"
+        >
+          {entry.name}: {entry.value ?? 0}%
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function SkillRadarChart({ data }: SkillRadarChartProps) {
-  // Normalize data for radar chart (0-100 scale)
-  const maxCount = Math.max(...data.map((d) => d.count));
-  const maxStars = Math.max(...data.map((d) => d.stars));
-  const maxForks = Math.max(...data.map((d) => d.forks));
-
-  const radarData = data.slice(0, 8).map((item) => ({
-    language: item.language,
-    Repositories: Math.round((item.count / maxCount) * 100),
-    Stars: Math.round((item.stars / maxStars) * 100),
-    Forks: Math.round((item.forks / maxForks) * 100),
-  }));
-
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
-          <p className="font-semibold mb-2 text-gray-100">{payload[0].payload.language}</p>
-          {payload.map((entry: any, index: number) => (
-            <p key={index} style={{ color: entry.color }} className="text-sm text-gray-200">
-              {entry.name}: {entry.value}%
-            </p>
-          ))}
-        </div>
-      );
-    }
+  const sliced = Array.isArray(data) ? data.slice(0, 8) : [];
+  if (sliced.length === 0) {
     return null;
-  };
+  }
+
+  const maxCount = Math.max(...sliced.map((d) => d.count || 0), 1);
+  const maxStars = Math.max(...sliced.map((d) => d.stars || 0), 1);
+  const maxForks = Math.max(...sliced.map((d) => d.forks || 0), 1);
+
+  const radarData = sliced.map((item) => ({
+    language: item.language,
+    Repositories: Math.round(((item.count || 0) / maxCount) * 100),
+    Stars: Math.round(((item.stars || 0) / maxStars) * 100),
+    Forks: Math.round(((item.forks || 0) / maxForks) * 100),
+  }));
 
   return (
     <motion.div
@@ -57,10 +78,15 @@ export default function SkillRadarChart({ data }: SkillRadarChartProps) {
       transition={{ duration: 0.5 }}
       className="w-full"
     >
-      <h3 className="text-xl font-bold mb-4 text-gray-100">Skill Distribution Radar</h3>
+      <h3 className="text-xl font-bold mb-4 text-gray-100">
+        Skill Distribution Radar
+      </h3>
       <div className="h-96">
         <ResponsiveContainer width="100%" height="100%">
-          <RadarChart data={radarData} margin={{ top: 20, right: 30, left: 20, bottom: 20 }}>
+          <RadarChart
+            data={radarData}
+            margin={{ top: 20, right: 30, left: 20, bottom: 20 }}
+          >
             <PolarGrid stroke="#4b5563" />
             <PolarAngleAxis
               dataKey="language"
@@ -92,7 +118,7 @@ export default function SkillRadarChart({ data }: SkillRadarChartProps) {
               fill="#f59e0b"
               fillOpacity={0.6}
             />
-            <Tooltip content={<CustomTooltip />} />
+            <Tooltip content={<SkillRadarTooltip />} />
             <Legend />
           </RadarChart>
         </ResponsiveContainer>

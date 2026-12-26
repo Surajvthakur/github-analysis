@@ -4,6 +4,7 @@ import {
   getLanguageStats,
   getGlobalDashboard,
   getRepoStats,
+  GitHubApiError,
 } from "@/lib/global";
 
 export async function GET(request: Request) {
@@ -23,23 +24,21 @@ export async function GET(request: Request) {
         });
 
       case "dashboard":
-        return NextResponse.json(
-          await getGlobalDashboard()
-        );
+        return NextResponse.json(await getGlobalDashboard());
+
       case "repo": {
-        const name = searchParams.get("name");
+        const name = searchParams.get("name")?.trim();
 
         if (!name) {
-            return NextResponse.json(
+          return NextResponse.json(
             { error: "Repository name is required (owner/repo)" },
             { status: 400 }
-            );
+          );
         }
 
         const repo = await getRepoStats(name);
-
         return NextResponse.json({ repo });
-        }
+      }
 
       default:
         return NextResponse.json(
@@ -49,6 +48,18 @@ export async function GET(request: Request) {
     }
   } catch (error) {
     console.error("Global API error:", error);
+
+    if (error instanceof GitHubApiError) {
+      return NextResponse.json(
+        { error: error.message },
+        { status: error.status }
+      );
+    }
+
+    if (error instanceof Error && error.message === "Invalid repository name format") {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+
     return NextResponse.json(
       { error: "Failed to fetch global analytics" },
       { status: 500 }

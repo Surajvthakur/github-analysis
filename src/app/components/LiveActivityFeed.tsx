@@ -15,49 +15,79 @@ interface ActivityEvent {
   timestamp: Date;
 }
 
+interface RawGitHubEvent {
+  id?: string;
+  type?: string;
+  repo?: { name?: string };
+  created_at?: string;
+}
+
 export default function LiveActivityFeed({
   username,
 }: LiveActivityFeedProps) {
   const [activities, setActivities] = useState<ActivityEvent[]>([]);
   const [isLive, setIsLive] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isLive) return;
 
+    const controller = new AbortController();
+    let cancelled = false;
+
     const fetchActivities = async () => {
       try {
         const res = await fetch(
-          `/api/github?username=${username}&type=events`,
-          { cache: "no-store" }
+          `/api/github?username=${encodeURIComponent(username)}&type=events`,
+          { cache: "no-store", signal: controller.signal }
         );
-        if (res.ok) {
-          const events = await res.json();
-          if (Array.isArray(events)) {
-            const recentEvents = events
-              .slice(0, 10)
-              .map((event: any) => ({
-                id: event.id,
-                type: event.type,
-                repo: event.repo?.name || "Unknown",
-                timestamp: new Date(event.created_at),
-              }))
-              .filter((event) => !isNaN(event.timestamp.getTime()));
-            setActivities(recentEvents);
-          }
+        if (cancelled) return;
+
+        if (!res.ok) {
+          setError(`Failed to load events (${res.status})`);
+          return;
         }
-      } catch (error) {
-        console.error("Error fetching activities:", error);
+
+        const events: unknown = await res.json();
+        if (cancelled) return;
+
+        if (Array.isArray(events)) {
+          const recentEvents = (events as RawGitHubEvent[])
+            .slice(0, 10)
+            .map((event, idx) => ({
+              id: event.id || `evt-${idx}`,
+              type: typeof event.type === "string" ? event.type : "Activity",
+              repo: event.repo?.name || "Unknown",
+              timestamp: new Date(event.created_at || ""),
+            }))
+            .filter((event) => !Number.isNaN(event.timestamp.getTime()));
+          setActivities(recentEvents);
+          setError(null);
+        }
+      } catch (err) {
+        if (cancelled || (err instanceof Error && err.name === "AbortError")) {
+          return;
+        }
+        console.error("Error fetching activities:", err);
+        setError("Unable to fetch live activity");
       }
     };
 
     fetchActivities();
-    const interval = setInterval(fetchActivities, 30000); // Update every 30 seconds
+    const interval = setInterval(fetchActivities, 30000);
 
-    return () => clearInterval(interval);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      clearInterval(interval);
+    };
   }, [username, isLive]);
 
   const formatEventType = (type: string) => {
-    return type.replace("Event", "").replace(/([A-Z])/g, " $1").trim();
+    return (type || "Activity")
+      .replace("Event", "")
+      .replace(/([A-Z])/g, " $1")
+      .trim();
   };
 
   return (
@@ -69,9 +99,16 @@ export default function LiveActivityFeed({
     >
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-3">
-          <h3 className="text-xl font-bold text-gray-100">Live Activity Feed</h3>
+          <h3 className="text-xl font-bold text-gray-100">
+            Live Activity Feed
+          </h3>
           <button
-            onClick={() => setIsLive(!isLive)}
+            type="button"
+            onClick={() => {
+              setActivities([]);
+              setError(null);
+              setIsLive((prev) => !prev);
+            }}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               isLive
                 ? "bg-red-500 text-white"
@@ -92,8 +129,13 @@ export default function LiveActivityFeed({
 
       {isLive ? (
         <div className="space-y-3 max-h-96 overflow-y-auto">
+          {error && (
+            <div className="p-3 rounded-lg bg-red-900/30 border border-red-700 text-sm text-red-300">
+              {error}
+            </div>
+          )}
           <AnimatePresence>
-            {activities.length === 0 ? (
+            {activities.length === 0 && !error ? (
               <div className="text-center py-8 text-gray-400">
                 No recent activity
               </div>
@@ -104,7 +146,7 @@ export default function LiveActivityFeed({
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: 20 }}
-                  transition={{ delay: index * 0.1 }}
+                  transition={{ delay: index * 0.05 }}
                   className="p-4 rounded-lg bg-gray-900/50 border border-gray-700"
                 >
                   <div className="flex items-start justify-between">
@@ -129,7 +171,7 @@ export default function LiveActivityFeed({
         </div>
       ) : (
         <div className="text-center py-8 text-gray-400">
-          Click "Start Live" to begin monitoring activity
+          Click &ldquo;Start Live&rdquo; to begin monitoring activity
         </div>
       )}
     </motion.div>

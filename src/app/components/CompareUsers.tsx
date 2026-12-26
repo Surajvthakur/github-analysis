@@ -10,9 +10,13 @@ export default function CompareUsers() {
   const router = useRouter();
 
   const handleCompare = () => {
-    if (!user1.trim() || !user2.trim()) return;
+    const u1 = user1.trim();
+    const u2 = user2.trim();
+    if (!u1 || !u2) return;
 
-    router.push(`/compare?user1=${user1.trim()}&user2=${user2.trim()}`);
+    router.push(
+      `/compare?user1=${encodeURIComponent(u1)}&user2=${encodeURIComponent(u2)}`
+    );
   };
 
   return (
@@ -29,13 +33,17 @@ export default function CompareUsers() {
         <p className="text-sm text-gray-400 mb-6 text-center">
           Enter two GitHub usernames to compare their profiles side by side
         </p>
-        
+
         <div className="space-y-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label
+              htmlFor="user1-input"
+              className="block text-sm font-medium text-gray-300 mb-2"
+            >
               First User
             </label>
             <input
+              id="user1-input"
               type="text"
               placeholder="Enter GitHub username"
               value={user1}
@@ -50,10 +58,14 @@ export default function CompareUsers() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label
+              htmlFor="user2-input"
+              className="block text-sm font-medium text-gray-300 mb-2"
+            >
               Second User
             </label>
             <input
+              id="user2-input"
               type="text"
               placeholder="Enter GitHub username"
               value={user2}

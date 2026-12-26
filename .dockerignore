@@ -6,11 +6,9 @@ build
 .gitignore
 .dockerignore
 *.md
-.env.local
-.env.development
-.env.production
-.env.test
-.env.*.local
+.env
+.env.*
+!.env.example
 .vercel
 coverage
 *.tsbuildinfo

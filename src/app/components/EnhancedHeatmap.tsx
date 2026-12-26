@@ -1,54 +1,56 @@
 "use client";
 
-import { eachDayOfInterval, subDays, format, startOfWeek } from "date-fns";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { formatDateUTC } from "@/lib/format";
 
 interface EnhancedHeatmapProps {
   data: Record<string, number>;
 }
 
 export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
+  const safeData = useMemo(() => data ?? {}, [data]);
   const [hoveredDay, setHoveredDay] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string | null>(null);
 
-  // -------------------------------
-  // 1. Generate days (GitHub-style)
-  // -------------------------------
-  const startDate = startOfWeek(subDays(new Date(), 364), {
-    weekStartsOn: 0, // Sunday
-  });
-  const endDate = new Date();
+  const weeks = useMemo(() => {
+    const now = new Date();
+    const endUTC = Date.UTC(
+      now.getUTCFullYear(),
+      now.getUTCMonth(),
+      now.getUTCDate()
+    );
+    const rawStart = new Date(endUTC - 364 * 86_400_000);
+    const startUTC = rawStart.getTime() - rawStart.getUTCDay() * 86_400_000;
 
-  const days = eachDayOfInterval({
-    start: startDate,
-    end: endDate,
-  });
+    const totalDays = Math.floor((endUTC - startUTC) / 86_400_000) + 1;
+    const days = Array.from({ length: totalDays }, (_, i) =>
+      new Date(startUTC + i * 86_400_000).toISOString().slice(0, 10)
+    );
 
-  // -------------------------------
-  // 2. Group days into calendar weeks
-  // -------------------------------
-  const weeks: (Date | null)[][] = [];
-  let currentWeek: (Date | null)[] = [];
+    const grouped: (string | null)[][] = [];
+    let currentWeek: (string | null)[] = [];
 
-  days.forEach((day) => {
-    if (currentWeek.length === 7) {
-      weeks.push(currentWeek);
-      currentWeek = [];
+    days.forEach((day) => {
+      if (currentWeek.length === 7) {
+        grouped.push(currentWeek);
+        currentWeek = [];
+      }
+      currentWeek.push(day);
+    });
+
+    while (currentWeek.length < 7) {
+      currentWeek.push(null);
     }
-    currentWeek.push(day);
-  });
+    grouped.push(currentWeek);
 
-  // Pad last week
-  while (currentWeek.length < 7) {
-    currentWeek.push(null);
-  }
-  weeks.push(currentWeek);
+    return grouped;
+  }, []);
 
-  // -------------------------------
-  // 3. Color intensity logic
-  // -------------------------------
-  const maxCount = Math.max(...Object.values(data), 1);
+  const maxCount = useMemo(() => {
+    const values = Object.values(safeData);
+    return values.reduce((max, val) => (val > max ? val : max), 1);
+  }, [safeData]);
 
   function getIntensity(count: number): string {
     if (count === 0) return "bg-gray-800";
@@ -59,9 +61,6 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
     return "bg-green-500";
   }
 
-  // -------------------------------
-  // 4. Render
-  // -------------------------------
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -69,10 +68,9 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
       transition={{ duration: 0.5 }}
       className="w-full"
     >
-      {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <h3 className="text-xl font-bold text-gray-100">
-          Contribution Heatmap (Last Year)
+          Contribution Heatmap (Last Year, UTC)
         </h3>
 
         <div className="flex items-center gap-2 text-sm text-gray-400">
@@ -88,18 +86,16 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
         </div>
       </div>
 
-      {/* Heatmap */}
       <div className="overflow-x-auto">
         <div className="flex gap-1 p-4 bg-gray-900 rounded-xl border border-gray-700 w-max">
           {weeks.map((week, weekIndex) => (
             <div key={weekIndex} className="flex flex-col gap-1">
-              {week.map((day, dayIndex) => {
-                if (!day) {
-                  return <div key={dayIndex} className="w-3 h-3" />;
+              {week.map((key, dayIndex) => {
+                if (!key) {
+                  return <div key={`pad-${weekIndex}-${dayIndex}`} className="w-3 h-3" />;
                 }
 
-                const key = format(day, "yyyy-MM-dd");
-                const count = data[key] || 0;
+                const count = safeData[key] || 0;
                 const isHovered = hoveredDay === key;
                 const isSelected = selectedDay === key;
 
@@ -113,17 +109,14 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
                     }
                     whileHover={{ scale: 1.3, zIndex: 10 }}
                     whileTap={{ scale: 1.1 }}
-                    className={`w-3 h-3 rounded cursor-pointer transition-all ${
-                      getIntensity(count)
-                    } ${
+                    className={`w-3 h-3 rounded cursor-pointer transition-all ${getIntensity(
+                      count
+                    )} ${
                       isHovered || isSelected
                         ? "ring-2 ring-blue-500 ring-offset-2 ring-offset-gray-900"
                         : ""
                     }`}
-                    title={`${format(
-                      day,
-                      "MMM dd, yyyy"
-                    )}: ${count} contribution${
+                    title={`${formatDateUTC(`${key}T00:00:00Z`)}: ${count} contribution${
                       count !== 1 ? "s" : ""
                     }`}
                   />
@@ -134,7 +127,6 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
         </div>
       </div>
 
-      {/* Selected day info */}
       {selectedDay && (
         <motion.div
           initial={{ opacity: 0, y: 10 }}
@@ -142,11 +134,16 @@ export default function EnhancedHeatmap({ data }: EnhancedHeatmapProps) {
           className="mt-4 p-4 bg-blue-900/20 rounded-lg border border-blue-800"
         >
           <p className="text-sm font-semibold text-blue-100">
-            {format(new Date(selectedDay), "EEEE, MMMM dd, yyyy")}
+            {formatDateUTC(`${selectedDay}T00:00:00Z`, {
+              weekday: "long",
+              month: "long",
+              day: "2-digit",
+              year: "numeric",
+            })}
           </p>
           <p className="text-sm text-blue-300">
-            {data[selectedDay] || 0} contribution
-            {(data[selectedDay] || 0) !== 1 ? "s" : ""}
+            {safeData[selectedDay] || 0} contribution
+            {(safeData[selectedDay] || 0) !== 1 ? "s" : ""}
           </p>
         </motion.div>
       )}

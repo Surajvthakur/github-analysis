@@ -44,7 +44,8 @@ function mapRange(
     if (fromLow === fromHigh) {
         return toLow;
     }
-    const percentage = (value - fromLow) / (fromHigh - fromLow);
+    const clamped = Math.min(Math.max(value, Math.min(fromLow, fromHigh)), Math.max(fromLow, fromHigh));
+    const percentage = (clamped - fromLow) / (fromHigh - fromLow);
     return toLow + percentage * (toHigh - toLow);
 }
 
@@ -136,9 +137,11 @@ export function Component({
             return () => {
                 if (hueRotateAnimation.current) {
                     hueRotateAnimation.current.stop();
+                    hueRotateAnimation.current = null;
                 }
                 if (turbulenceAnimation.current) {
                     turbulenceAnimation.current.stop();
+                    turbulenceAnimation.current = null;
                 }
             };
         }
@@ -182,9 +185,10 @@ export function Component({
                                     in="undulation"
                                     type="hueRotate"
                                     values="180"
+                                    result="rotated"
                                 />
                                 <feColorMatrix
-                                    in="dist"
+                                    in="rotated"
                                     result="circulation"
                                     type="matrix"
                                     values="4 0 0 0 1  4 0 0 0 1  4 0 0 0 1  1 0 0 0 0"
@@ -197,7 +201,7 @@ export function Component({
                                 />
                                 <feDisplacementMap
                                     in="dist"
-                                    in2="undulation"
+                                    in2="rotated"
                                     scale={displacementScale}
                                     result="output"
                                 />
@@ -208,6 +212,7 @@ export function Component({
                 <div
                     style={{
                         backgroundColor: color,
+                        backgroundImage: `radial-gradient(ellipse at 30% 25%, rgba(255,255,255,0.22), transparent 60%), radial-gradient(ellipse at 70% 75%, rgba(255,255,255,0.14), transparent 55%)`,
                         maskImage: `url('https://framerusercontent.com/images/ceBGguIpUU8luwByxuQz79t7To.png')`,
                         maskSize: sizing === "stretch" ? "100% 100%" : "cover",
                         maskRepeat: "no-repeat",
@@ -244,7 +249,7 @@ export function Component({
                         backgroundImage: `url("https://framerusercontent.com/images/g0QcWrxr87K0ufOxIUFBakwYA8.png")`,
                         backgroundSize: noise.scale * 200,
                         backgroundRepeat: "repeat",
-                        opacity: noise.opacity / 2
+                        opacity: Math.min(1, Math.max(0, noise.opacity > 1 ? noise.opacity / 1000 : noise.opacity / 2))
                     }}
                 />
             )}

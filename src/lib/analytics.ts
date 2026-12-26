@@ -9,34 +9,38 @@ interface DeveloperMetrics {
   contributions: number;
 }
 
+export const SCORE_WEIGHTS: Record<
+  Exclude<keyof DeveloperMetrics, "following">,
+  number
+> = {
+  repos: 10,
+  stars: 15,
+  forks: 10,
+  followers: 20,
+  commits: 25,
+  languages: 10,
+  contributions: 10,
+};
+
 export function calculateDeveloperScore(metrics: DeveloperMetrics): {
   score: number;
   breakdown: Record<string, number>;
   level: string;
 } {
-  const weights = {
-    repos: 10,
-    stars: 15,
-    forks: 10,
-    followers: 20,
-    commits: 25,
-    languages: 10,
-    contributions: 10,
-  };
-
-  // Normalize metrics (using logarithmic scaling for large numbers)
   const normalize = (value: number, max: number = 1000) => {
-    return Math.min(100, (Math.log10(value + 1) / Math.log10(max + 1)) * 100);
+    const safeVal = Math.max(0, Number.isFinite(value) ? value : 0);
+    return Math.min(100, (Math.log10(safeVal + 1) / Math.log10(max + 1)) * 100);
   };
 
-  const breakdown = {
-    repos: normalize(metrics.repos, 100) * (weights.repos / 100),
-    stars: normalize(metrics.stars, 10000) * (weights.stars / 100),
-    forks: normalize(metrics.forks, 1000) * (weights.forks / 100),
-    followers: normalize(metrics.followers, 10000) * (weights.followers / 100),
-    commits: normalize(metrics.commits, 5000) * (weights.commits / 100),
-    languages: normalize(metrics.languages, 20) * (weights.languages / 100),
-    contributions: normalize(metrics.contributions, 1000) * (weights.contributions / 100),
+  const breakdown: Record<string, number> = {
+    repos: normalize(metrics.repos, 100) * (SCORE_WEIGHTS.repos / 100),
+    stars: normalize(metrics.stars, 10000) * (SCORE_WEIGHTS.stars / 100),
+    forks: normalize(metrics.forks, 1000) * (SCORE_WEIGHTS.forks / 100),
+    followers: normalize(metrics.followers, 10000) * (SCORE_WEIGHTS.followers / 100),
+    commits: normalize(metrics.commits, 5000) * (SCORE_WEIGHTS.commits / 100),
+    languages: normalize(metrics.languages, 20) * (SCORE_WEIGHTS.languages / 100),
+    contributions:
+      normalize(metrics.contributions, 1000) * (SCORE_WEIGHTS.contributions / 100),
   };
 
   const score = Math.round(
@@ -67,18 +71,20 @@ export function getSkillAssessment(languages: Record<string, number>): {
   const sorted = Object.entries(languages).sort((a, b) => b[1] - a[1]);
   const total = Object.values(languages).reduce((sum, val) => sum + val, 0);
 
+  if (total <= 0) {
+    return { primary: [], secondary: [], emerging: [] };
+  }
+
   const primary = sorted
-    .filter(([_, count]) => count / total >= 0.3)
+    .filter(([, count]) => count / total >= 0.3)
     .map(([lang]) => lang);
 
   const secondary = sorted
-    .filter(
-      ([_, count]) => count / total >= 0.1 && count / total < 0.3
-    )
+    .filter(([, count]) => count / total >= 0.1 && count / total < 0.3)
     .map(([lang]) => lang);
 
   const emerging = sorted
-    .filter(([_, count]) => count / total < 0.1)
+    .filter(([, count]) => count / total < 0.1)
     .slice(0, 5)
     .map(([lang]) => lang);
 

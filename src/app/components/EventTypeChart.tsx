@@ -18,8 +18,8 @@ import { useState } from "react";
 
 interface EventTypeChartProps {
   events: Array<{
-    type: string;
-    created_at: string;
+    type?: string;
+    created_at?: string;
   }>;
 }
 
@@ -35,16 +35,46 @@ const EVENT_COLORS: Record<string, string> = {
 };
 
 function formatEventType(type: string): string {
-  return type.replace("Event", "");
+  return (type || "Other").replace("Event", "");
+}
+
+interface EventTooltipPayload {
+  name?: string;
+  value?: number;
+  payload?: { fill?: string };
+}
+
+function EventTooltip({
+  active,
+  payload,
+  total,
+}: {
+  active?: boolean;
+  payload?: EventTooltipPayload[];
+  total: number;
+}) {
+  if (!active || !payload || !payload.length) return null;
+  const item = payload[0];
+  const value = item.value ?? 0;
+  const pct = total > 0 ? ((value / total) * 100).toFixed(1) : "0.0";
+  return (
+    <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
+      <p className="font-semibold text-gray-100">{item.name}</p>
+      <p className="text-sm" style={{ color: item.payload?.fill || "#e5e7eb" }}>
+        Count: {value}
+      </p>
+      <p className="text-xs text-gray-400 mt-1">{pct}% of total</p>
+    </div>
+  );
 }
 
 export default function EventTypeChart({ events }: EventTypeChartProps) {
   const [view, setView] = useState<"pie" | "bar">("pie");
+  const safeEvents = Array.isArray(events) ? events : [];
 
-  // Count events by type
   const eventCounts: Record<string, number> = {};
-  events.forEach((event) => {
-    const type = event.type;
+  safeEvents.forEach((event) => {
+    const type = typeof event?.type === "string" ? event.type : "Other";
     eventCounts[type] = (eventCounts[type] || 0) + 1;
   });
 
@@ -56,26 +86,6 @@ export default function EventTypeChart({ events }: EventTypeChartProps) {
     }))
     .sort((a, b) => b.value - a.value);
 
-  const CustomTooltip = ({ active, payload }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
-          <p className="font-semibold text-gray-100">{payload[0].name}</p>
-          <p className="text-sm text-gray-200" style={{ color: payload[0].payload.fill }}>
-            Count: {payload[0].value}
-          </p>
-          <p className="text-xs text-gray-400 mt-1">
-            {(
-              (payload[0].value / events.length) *
-              100
-            ).toFixed(1)}% of total
-          </p>
-        </div>
-      );
-    }
-    return null;
-  };
-
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -84,9 +94,12 @@ export default function EventTypeChart({ events }: EventTypeChartProps) {
       className="w-full"
     >
       <div className="flex justify-between items-center mb-4">
-        <h3 className="text-xl font-bold text-gray-100">Event Type Distribution</h3>
+        <h3 className="text-xl font-bold text-gray-100">
+          Event Type Distribution
+        </h3>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => setView("pie")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "pie"
@@ -97,6 +110,7 @@ export default function EventTypeChart({ events }: EventTypeChartProps) {
             Pie
           </button>
           <button
+            type="button"
             onClick={() => setView("bar")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "bar"
@@ -109,54 +123,72 @@ export default function EventTypeChart({ events }: EventTypeChartProps) {
         </div>
       </div>
 
-      <div className="h-80">
-        {view === "pie" ? (
-          <ResponsiveContainer width="100%" height="100%">
-            <PieChart>
-              <Pie
+      {chartData.length === 0 ? (
+        <div className="h-80 flex items-center justify-center text-gray-400">
+          No recent public events available.
+        </div>
+      ) : (
+        <div className="h-80">
+          {view === "pie" ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <PieChart>
+                <Pie
+                  data={chartData}
+                  dataKey="value"
+                  nameKey="name"
+                  cx="50%"
+                  cy="50%"
+                  outerRadius={100}
+                  label={({ name, percent }) =>
+                    percent ? `${name} ${(percent * 100).toFixed(0)}%` : name
+                  }
+                  animationDuration={800}
+                >
+                  {chartData.map((entry, index) => (
+                    <Cell
+                      key={`cell-${entry.fullName}-${index}`}
+                      fill={EVENT_COLORS[entry.fullName] || EVENT_COLORS.Other}
+                    />
+                  ))}
+                </Pie>
+                <Tooltip
+                  content={<EventTooltip total={safeEvents.length} />}
+                />
+                <Legend />
+              </PieChart>
+            </ResponsiveContainer>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
                 data={chartData}
-                dataKey="value"
-                nameKey="name"
-                cx="50%"
-                cy="50%"
-                outerRadius={100}
-                label={({ name, percent }) =>
-                  percent ? `${name} ${(percent * 100).toFixed(0)}%` : name
-                }
-                animationDuration={800}
+                margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
               >
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={
-                      EVENT_COLORS[entry.fullName] || EVENT_COLORS.Other
-                    }
-                  />
-                ))}
-              </Pie>
-              <Tooltip content={<CustomTooltip />} />
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        ) : (
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" opacity={0.3} />
-              <XAxis dataKey="name" tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="value" radius={[8, 8, 0, 0]}>
-                {chartData.map((entry, index) => (
-                  <Cell
-                    key={`cell-${index}`}
-                    fill={EVENT_COLORS[entry.fullName] || EVENT_COLORS.Other}
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        )}
-      </div>
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  stroke="#4b5563"
+                  opacity={0.3}
+                />
+                <XAxis
+                  dataKey="name"
+                  tick={{ fontSize: 12, fill: "#9ca3af" }}
+                />
+                <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
+                <Tooltip
+                  content={<EventTooltip total={safeEvents.length} />}
+                />
+                <Bar dataKey="value" radius={[8, 8, 0, 0]}>
+                  {chartData.map((entry, index) => (
+                    <Cell
+                      key={`cell-${entry.fullName}-${index}`}
+                      fill={EVENT_COLORS[entry.fullName] || EVENT_COLORS.Other}
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      )}
     </motion.div>
   );
 }

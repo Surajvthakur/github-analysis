@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { motion } from "framer-motion";
 
 interface CollaborationNetworkProps {
@@ -15,125 +15,121 @@ export default function CollaborationNetwork({
   contributors: initialContributors,
 }: CollaborationNetworkProps) {
   const networkRef = useRef<HTMLDivElement>(null);
-  const [network, setNetwork] = useState<any>(null);
-  const [isClient, setIsClient] = useState(false);
-  const [contributors] = useState(() =>
-    initialContributors.map((c) => {
-      // Use avatar_url from API if available, otherwise use GitHub's avatar service
-      // GitHub's avatar service handles bots and special characters correctly
-      const encodedLogin = encodeURIComponent(c.login);
-      return {
-        ...c,
-        avatar_url: c.avatar_url || `https://avatars.githubusercontent.com/${encodedLogin}`,
-      };
-    })
+
+  const contributors = useMemo(
+    () =>
+      (Array.isArray(initialContributors) ? initialContributors : []).map(
+        (c) => {
+          const encodedLogin = encodeURIComponent(c.login);
+          return {
+            ...c,
+            avatar_url:
+              c.avatar_url ||
+              `https://avatars.githubusercontent.com/${encodedLogin}`,
+          };
+        }
+      ),
+    [initialContributors]
   );
 
   useEffect(() => {
-    setIsClient(true);
-  }, []);
+    if (!networkRef.current || contributors.length === 0) return;
 
-  useEffect(() => {
-    if (!isClient || !networkRef.current || contributors.length === 0) return;
+    let cancelled = false;
+    let visNetwork: { destroy: () => void } | null = null;
+    const container = networkRef.current;
 
-    let visNetwork: any = null;
-
-    // Dynamic import to avoid SSR issues
     import("vis-network/standalone")
       .then(({ Network }) => {
-        if (!networkRef.current) return;
+        if (cancelled || !container) return;
 
-        // Create nodes
-        const nodes = contributors.map((contributor) => {
-          // Use avatar_url from API if available, otherwise use GitHub's avatar service
-          const encodedLogin = encodeURIComponent(contributor.login);
-          return {
+        // Connect contributors via a central hub node instead of O(N^2) fabricated peer edges
+        const nodes = [
+          {
+            id: "__hub__",
+            label: "Shared Repos",
+            shape: "dot",
+            size: 18,
+            color: {
+              border: "#60a5fa",
+              background: "#1e3a8a",
+            },
+            font: { color: "#e5e7eb", size: 12 },
+          },
+          ...contributors.map((contributor) => ({
             id: contributor.login,
             label: contributor.login,
             value: contributor.contributions,
             shape: "circularImage",
-            image: contributor.avatar_url || `https://avatars.githubusercontent.com/${encodedLogin}`,
-            size: Math.max(20, Math.min(50, contributor.contributions / 10)),
+            image: contributor.avatar_url,
+            size: Math.max(18, Math.min(44, 16 + contributor.contributions / 15)),
             color: {
               border: "#3b82f6",
               background: "#1f2937",
             },
-          };
-        });
+          })),
+        ];
 
-        // Create edges (connect all contributors to show collaboration)
-        const edges = [];
-        for (let i = 0; i < nodes.length; i++) {
-          for (let j = i + 1; j < nodes.length; j++) {
-            edges.push({
-              from: nodes[i].id,
-              to: nodes[j].id,
-              color: { color: "#4b5563", opacity: 0.3 },
-              width: 1,
-            });
+        const edges = contributors.map((contributor) => ({
+          from: "__hub__",
+          to: contributor.login,
+          value: contributor.contributions,
+          color: { color: "#4b5563", opacity: 0.45 },
+        }));
+
+        visNetwork = new Network(
+          container,
+          { nodes, edges },
+          {
+            nodes: {
+              borderWidth: 2,
+              font: {
+                color: "#9ca3af",
+                size: 12,
+              },
+            },
+            edges: {
+              smooth: {
+                enabled: true,
+                type: "continuous",
+                roundness: 0.4,
+              },
+            },
+            physics: {
+              stabilization: {
+                iterations: 150,
+              },
+              barnesHut: {
+                gravitationalConstant: -2000,
+                centralGravity: 0.2,
+                springLength: 160,
+                springConstant: 0.04,
+              },
+            },
+            interaction: {
+              hover: true,
+              tooltipDelay: 100,
+            },
           }
-        }
-
-        const data = { nodes, edges };
-
-        const options: any = {
-          nodes: {
-            borderWidth: 2,
-            font: {
-              color: "#9ca3af",
-              size: 12,
-            },
-          },
-          edges: {
-            smooth: {
-              enabled: true,
-              type: "continuous",
-              roundness: 0.5,
-            },
-          },
-          physics: {
-            stabilization: {
-              iterations: 200,
-            },
-            barnesHut: {
-              gravitationalConstant: -2000,
-              centralGravity: 0.1,
-              springLength: 200,
-              springConstant: 0.04,
-            },
-          },
-          interaction: {
-            hover: true,
-            tooltipDelay: 100,
-          },
-        };
-
-        visNetwork = new Network(networkRef.current, data, options);
-        setNetwork(visNetwork);
+        );
       })
       .catch((error) => {
         console.error("Error loading vis-network:", error);
       });
 
     return () => {
+      cancelled = true;
       if (visNetwork) {
         visNetwork.destroy();
+        visNetwork = null;
       }
     };
-  }, [contributors, isClient]);
+  }, [contributors]);
 
   if (contributors.length === 0) {
     return (
       <div className="text-center py-8 text-gray-400">
         No collaboration data available
-      </div>
-    );
-  }
-
-  if (!isClient) {
-    return (
-      <div className="w-full h-[600px] rounded-lg bg-gray-900 border border-gray-700 flex items-center justify-center">
-        <div className="text-gray-400">Loading network...</div>
       </div>
     );
   }
@@ -146,14 +142,14 @@ export default function CollaborationNetwork({
       className="w-full"
     >
       <h3 className="text-xl font-bold mb-4 text-gray-100">
-        Collaboration Network
+        Collaborators Network
       </h3>
       <p className="text-sm text-gray-400 mb-4">
-        Visualize contributor relationships and collaboration patterns
+        Contributors across the user&apos;s top public repositories
       </p>
       <div
         ref={networkRef}
-        className="w-full h-[600px] rounded-lg bg-transparent"
+        className="w-full h-[520px] rounded-lg bg-transparent"
       />
       <div className="mt-4 text-xs text-gray-500">
         {contributors.length} contributors • Drag nodes to explore

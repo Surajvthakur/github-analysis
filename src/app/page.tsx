@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import SearchBar from "./components/SearchBar";
 import { motion } from "framer-motion";
 
@@ -54,7 +55,7 @@ export default function HomePage() {
               { href: "/compare", icon: "👥", label: "Compare Users" },
               { href: "/compare-repos", icon: "📦", label: "Compare Repos" },
             ].map((link) => (
-              <a
+              <Link
                 key={link.href}
                 href={link.href}
                 className="flex flex-col items-center gap-2 p-4 rounded-xl border border-gray-700 hover:border-gray-500 hover:bg-gray-800/50 transition-all group"
@@ -65,7 +66,7 @@ export default function HomePage() {
                 <span className="text-sm text-gray-300 group-hover:text-gray-100 transition-colors text-center">
                   {link.label}
                 </span>
-              </a>
+              </Link>
             ))}
           </div>
         </motion.div>

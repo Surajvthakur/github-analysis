@@ -35,16 +35,32 @@ export default async function ComparePage({
     getGitHubRepos(user2).catch(() => []),
   ]);
 
-  const totalStars1 = repos1.reduce((sum, repo) => sum + repo.stargazers_count, 0);
-  const totalStars2 = repos2.reduce((sum, repo) => sum + repo.stargazers_count, 0);
-  const totalForks1 = repos1.reduce((sum, repo) => sum + repo.forks_count, 0);
-  const totalForks2 = repos2.reduce((sum, repo) => sum + repo.forks_count, 0);
+  const totalStars1 = repos1.reduce(
+    (sum, repo) => sum + (repo.stargazers_count || 0),
+    0
+  );
+  const totalStars2 = repos2.reduce(
+    (sum, repo) => sum + (repo.stargazers_count || 0),
+    0
+  );
+  const totalForks1 = repos1.reduce(
+    (sum, repo) => sum + (repo.forks_count || 0),
+    0
+  );
+  const totalForks2 = repos2.reduce(
+    (sum, repo) => sum + (repo.forks_count || 0),
+    0
+  );
 
   return (
     <div className="space-y-8">
-      <h1 className="text-4xl font-bold mb-10 text-center">
-        GitHub Profile Comparison
-      </h1>
+      <div className="text-center mb-10">
+        <h1 className="text-4xl font-bold mb-2">GitHub Profile Comparison</h1>
+        <p className="text-xs text-gray-400">
+          Repository totals reflect up to 100 most recently updated public
+          repositories per user.
+        </p>
+      </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
         <CompareCard user={u1} />
@@ -52,19 +68,19 @@ export default async function ComparePage({
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <LiquidGlassCard className="p-6" draggable={true}>
+        <LiquidGlassCard className="p-6" draggable={false}>
           <ComparisonChart
-            user1={user1}
-            user2={user2}
+            user1={u1.login}
+            user2={u2.login}
             data1={totalStars1}
             data2={totalStars2}
             label="Total Stars"
           />
         </LiquidGlassCard>
-        <LiquidGlassCard className="p-6" draggable={true}>
+        <LiquidGlassCard className="p-6" draggable={false}>
           <ComparisonChart
-            user1={user1}
-            user2={user2}
+            user1={u1.login}
+            user2={u2.login}
             data1={totalForks1}
             data2={totalForks2}
             label="Total Forks"
@@ -72,16 +88,17 @@ export default async function ComparePage({
         </LiquidGlassCard>
       </div>
 
-      <LiquidGlassCard className="p-6" draggable={true}>
+      <LiquidGlassCard className="p-6" draggable={false}>
         <CompareStats user1={u1} user2={u2} />
       </LiquidGlassCard>
 
-      <CompareLanguageStats user1={user1} user2={user2} />
-      <LiquidGlassCard className="p-6" draggable={true}>
-        <RadarStats user1={user1} user2={user2} u1={u1} u2={u2} />
+      <CompareLanguageStats user1={u1.login} user2={u2.login} />
+
+      <LiquidGlassCard className="p-6" draggable={false}>
+        <RadarStats user1={u1.login} user2={u2.login} u1={u1} u2={u2} />
       </LiquidGlassCard>
 
-      <CompareHeatmaps user1={user1} user2={user2} />
+      <CompareHeatmaps user1={u1.login} user2={u2.login} />
     </div>
   );
 }

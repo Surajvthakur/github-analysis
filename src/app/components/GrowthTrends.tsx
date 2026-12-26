@@ -13,7 +13,8 @@ import {
   Legend,
 } from "recharts";
 import { motion } from "framer-motion";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { formatNumber } from "@/lib/format";
 
 interface GrowthTrendsProps {
   data: Array<{
@@ -24,24 +25,42 @@ interface GrowthTrendsProps {
   }>;
 }
 
+interface GrowthTooltipEntry {
+  name?: string;
+  value?: number;
+  color?: string;
+}
+
+function GrowthTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: GrowthTooltipEntry[];
+  label?: string;
+}) {
+  if (!active || !payload || !payload.length) return null;
+  return (
+    <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
+      <p className="font-semibold mb-2 text-gray-100">{label}</p>
+      {payload.map((entry, index) => (
+        <p
+          key={`${entry.name}-${index}`}
+          style={{ color: entry.color }}
+          className="text-sm text-gray-200"
+        >
+          {entry.name}: {formatNumber(entry.value)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export default function GrowthTrends({ data }: GrowthTrendsProps) {
   const [view, setView] = useState<"line" | "area">("area");
-
-  const CustomTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="bg-gray-800 p-3 rounded-lg shadow-lg border border-gray-700">
-          <p className="font-semibold mb-2 text-gray-100">{label}</p>
-          {payload.map((entry: any, index: number) => (
-            <p key={index} style={{ color: entry.color }} className="text-sm text-gray-200">
-              {entry.name}: {entry.value.toLocaleString()}
-            </p>
-          ))}
-        </div>
-      );
-    }
-    return null;
-  };
+  const rawId = useId();
+  const idPrefix = rawId.replace(/:/g, "");
 
   return (
     <motion.div
@@ -50,10 +69,13 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
       transition={{ duration: 0.5 }}
       className="w-full"
     >
-      <div className="flex items-center justify-between mb-4">
-        <h3 className="text-xl font-bold text-gray-100">Growth Trends</h3>
+      <div className="flex items-center justify-between mb-1">
+        <h3 className="text-xl font-bold text-gray-100">
+          Estimated Growth Trajectory
+        </h3>
         <div className="flex gap-2">
           <button
+            type="button"
             onClick={() => setView("line")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "line"
@@ -64,6 +86,7 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
             Line
           </button>
           <button
+            type="button"
             onClick={() => setView("area")}
             className={`px-3 py-1 rounded text-sm font-medium transition ${
               view === "area"
@@ -75,19 +98,30 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
           </button>
         </div>
       </div>
+      <p className="text-xs text-gray-400 mb-4">
+        Illustrative projection from current totals (GitHub REST API does not
+        provide historical snapshots).
+      </p>
 
       <div className="h-80">
         {view === "line" ? (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={data} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" opacity={0.3} />
+            <LineChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+            >
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#4b5563"
+                opacity={0.3}
+              />
               <XAxis
                 dataKey="date"
                 tick={{ fontSize: 11, fill: "#9ca3af" }}
                 interval="preserveStartEnd"
               />
               <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<GrowthTooltip />} />
               <Legend />
               <Line
                 type="monotone"
@@ -120,36 +154,61 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
           </ResponsiveContainer>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+            <AreaChart
+              data={data}
+              margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+            >
               <defs>
-                <linearGradient id="colorFollowers" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient
+                  id={`colorFollowers-${idPrefix}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
                   <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
                   <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                 </linearGradient>
-                <linearGradient id="colorStars" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient
+                  id={`colorStars-${idPrefix}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
                   <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.8} />
                   <stop offset="95%" stopColor="#f59e0b" stopOpacity={0} />
                 </linearGradient>
-                <linearGradient id="colorRepos" x1="0" y1="0" x2="0" y2="1">
+                <linearGradient
+                  id={`colorRepos-${idPrefix}`}
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
                   <stop offset="5%" stopColor="#10b981" stopOpacity={0.8} />
                   <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
                 </linearGradient>
               </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#4b5563" opacity={0.3} />
+              <CartesianGrid
+                strokeDasharray="3 3"
+                stroke="#4b5563"
+                opacity={0.3}
+              />
               <XAxis
                 dataKey="date"
                 tick={{ fontSize: 11, fill: "#9ca3af" }}
                 interval="preserveStartEnd"
               />
               <YAxis tick={{ fontSize: 12, fill: "#9ca3af" }} />
-              <Tooltip content={<CustomTooltip />} />
+              <Tooltip content={<GrowthTooltip />} />
               <Legend />
               <Area
                 type="monotone"
                 dataKey="followers"
                 stroke="#3b82f6"
                 fillOpacity={1}
-                fill="url(#colorFollowers)"
+                fill={`url(#colorFollowers-${idPrefix})`}
                 name="Followers"
               />
               <Area
@@ -157,7 +216,7 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
                 dataKey="stars"
                 stroke="#f59e0b"
                 fillOpacity={1}
-                fill="url(#colorStars)"
+                fill={`url(#colorStars-${idPrefix})`}
                 name="Stars"
               />
               <Area
@@ -165,7 +224,7 @@ export default function GrowthTrends({ data }: GrowthTrendsProps) {
                 dataKey="repos"
                 stroke="#10b981"
                 fillOpacity={1}
-                fill="url(#colorRepos)"
+                fill={`url(#colorRepos-${idPrefix})`}
                 name="Repositories"
               />
             </AreaChart>

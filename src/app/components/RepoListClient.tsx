@@ -2,16 +2,20 @@
 
 import { useState, useMemo } from "react";
 import Link from "next/link";
-import AdvancedFilters, { FilterState } from "./AdvancedFilters";
+import AdvancedFilters, {
+  DEFAULT_FILTERS,
+  type FilterState,
+} from "./AdvancedFilters";
 import { LiquidGlassCard } from "@/components/liquid-weather-glass";
+import { formatDateUTC, formatNumber } from "@/lib/format";
 
 interface Repo {
   id: number;
   name: string;
-  description: string;
+  description: string | null;
   stargazers_count: number;
   forks_count: number;
-  language: string;
+  language: string | null;
   html_url: string;
   updated_at?: string;
   created_at?: string;
@@ -26,73 +30,80 @@ export default function RepoListClient({
   repos,
   username,
 }: RepoListClientProps) {
-  const [filters, setFilters] = useState<FilterState>({
-    languages: [],
-    minStars: 0,
-    maxStars: 10000,
-    minForks: 0,
-    maxForks: 1000,
-    dateRange: { start: "", end: "" },
-    sortBy: "stars",
-    sortOrder: "desc",
-  });
-
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [searchQuery, setSearchQuery] = useState("");
+
+  const availableLanguages = useMemo(() => {
+    const languages = new Set(
+      repos.map((repo) => repo.language).filter((lang): lang is string => Boolean(lang))
+    );
+    return Array.from(languages).sort();
+  }, [repos]);
 
   const filteredRepos = useMemo(() => {
     let filtered = [...repos];
 
-    // Search filter
-    if (searchQuery) {
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
       filtered = filtered.filter(
         (repo) =>
-          repo.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          repo.description?.toLowerCase().includes(searchQuery.toLowerCase())
+          repo.name.toLowerCase().includes(q) ||
+          repo.description?.toLowerCase().includes(q)
       );
     }
 
-    // Stars filter
-    filtered = filtered.filter(
-      (repo) =>
-        repo.stargazers_count >= filters.minStars &&
-        repo.stargazers_count <= filters.maxStars
-    );
+    if (filters.minStars !== null) {
+      filtered = filtered.filter(
+        (repo) => (repo.stargazers_count || 0) >= filters.minStars!
+      );
+    }
+    if (filters.maxStars !== null) {
+      filtered = filtered.filter(
+        (repo) => (repo.stargazers_count || 0) <= filters.maxStars!
+      );
+    }
 
-    // Forks filter
-    filtered = filtered.filter(
-      (repo) =>
-        repo.forks_count >= filters.minForks &&
-        repo.forks_count <= filters.maxForks
-    );
+    if (filters.minForks !== null) {
+      filtered = filtered.filter(
+        (repo) => (repo.forks_count || 0) >= filters.minForks!
+      );
+    }
+    if (filters.maxForks !== null) {
+      filtered = filtered.filter(
+        (repo) => (repo.forks_count || 0) <= filters.maxForks!
+      );
+    }
 
-    // Language filter
     if (filters.languages.length > 0) {
       filtered = filtered.filter((repo) =>
         filters.languages.includes(repo.language || "")
       );
     }
 
-    // Date range filter
     if (filters.dateRange.start) {
+      const startTime = new Date(`${filters.dateRange.start}T00:00:00.000Z`).getTime();
       filtered = filtered.filter(
-        (repo) => repo.created_at && new Date(repo.created_at) >= new Date(filters.dateRange.start)
+        (repo) =>
+          repo.created_at && new Date(repo.created_at).getTime() >= startTime
       );
     }
     if (filters.dateRange.end) {
+      // Include the entire selected end day
+      const endTime = new Date(`${filters.dateRange.end}T23:59:59.999Z`).getTime();
       filtered = filtered.filter(
-        (repo) => repo.created_at && new Date(repo.created_at) <= new Date(filters.dateRange.end)
+        (repo) =>
+          repo.created_at && new Date(repo.created_at).getTime() <= endTime
       );
     }
 
-    // Sort
     filtered.sort((a, b) => {
       let comparison = 0;
       switch (filters.sortBy) {
         case "stars":
-          comparison = a.stargazers_count - b.stargazers_count;
+          comparison = (a.stargazers_count || 0) - (b.stargazers_count || 0);
           break;
         case "forks":
-          comparison = a.forks_count - b.forks_count;
+          comparison = (a.forks_count || 0) - (b.forks_count || 0);
           break;
         case "updated":
           comparison =
@@ -109,20 +120,14 @@ export default function RepoListClient({
     return filtered;
   }, [repos, filters, searchQuery]);
 
-  // Get unique languages for filter
-  const availableLanguages = useMemo(() => {
-    const languages = new Set(
-      repos.map((repo) => repo.language).filter(Boolean)
-    );
-    return Array.from(languages).sort();
-  }, [repos]);
+  const encodedUsername = encodeURIComponent(username);
 
   return (
     <div>
-      {/* Search Bar */}
       <div className="mb-4">
         <input
           type="text"
+          aria-label="Search repositories"
           placeholder="Search repositories..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
@@ -130,15 +135,15 @@ export default function RepoListClient({
         />
       </div>
 
-      {/* Advanced Filters */}
-      <AdvancedFilters onFilterChange={setFilters} />
+      <AdvancedFilters
+        onFilterChange={setFilters}
+        availableLanguages={availableLanguages}
+      />
 
-      {/* Results Count */}
       <div className="mb-4 text-sm text-gray-400">
         Showing {filteredRepos.length} of {repos.length} repositories
       </div>
 
-      {/* Repository List */}
       <div className="space-y-4">
         {filteredRepos.length === 0 ? (
           <div className="text-center py-8 text-gray-400">
@@ -152,17 +157,18 @@ export default function RepoListClient({
               draggable={false}
               borderRadius="8px"
             >
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <a
                   href={repo.html_url}
                   target="_blank"
+                  rel="noopener noreferrer"
                   className="text-lg font-semibold text-blue-400 hover:text-blue-300"
                 >
                   {repo.name}
                 </a>
                 <Link
-                  href={`/user/${username}/repo/${repo.name}`}
-                  className="text-xs text-gray-500 hover:text-gray-400 px-2 py-1 rounded bg-gray-700/50 hover:bg-gray-700 transition"
+                  href={`/user/${encodedUsername}/repo/${encodeURIComponent(repo.name)}`}
+                  className="text-xs text-gray-400 hover:text-gray-200 px-2 py-1 rounded bg-gray-700/50 hover:bg-gray-700 transition"
                 >
                   Analytics →
                 </Link>
@@ -172,13 +178,14 @@ export default function RepoListClient({
                 <p className="text-gray-300 mt-1">{repo.description}</p>
               )}
 
-              <div className="flex gap-4 text-sm mt-2 text-gray-400">
+              <div className="flex gap-4 text-sm mt-2 text-gray-400 flex-wrap">
                 {repo.language && <span>{repo.language}</span>}
-                <span>⭐ {repo.stargazers_count}</span>
-                <span>🍴 {repo.forks_count}</span>
+                <span>⭐ {formatNumber(repo.stargazers_count)}</span>
+                <span>🍴 {formatNumber(repo.forks_count)}</span>
                 {repo.updated_at && (
                   <span className="text-xs">
-                    Updated {new Date(repo.updated_at).toLocaleDateString("en-US", {
+                    Updated{" "}
+                    {formatDateUTC(repo.updated_at, {
                       year: "numeric",
                       month: "numeric",
                       day: "numeric",

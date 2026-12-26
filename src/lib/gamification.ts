@@ -113,35 +113,35 @@ export function calculateAchievements(metrics: UserMetrics): Achievement[] {
     maxProgress: 10000,
   });
 
-  // Commit Achievements
+  // Sampled Commit Achievements (top 10 repos, up to 30 recent commits each = max 300)
   achievements.push({
-    id: "commit-100",
+    id: "commit-50",
     name: "Committed Developer",
-    description: "Make 100 commits",
+    description: "Record 50 sampled recent commits",
     icon: "💻",
-    unlocked: metrics.commits >= 100,
+    unlocked: metrics.commits >= 50,
     progress: metrics.commits,
-    maxProgress: 100,
+    maxProgress: 50,
   });
 
   achievements.push({
-    id: "commit-1000",
+    id: "commit-150",
     name: "Code Machine",
-    description: "Make 1,000 commits",
+    description: "Record 150 sampled recent commits",
     icon: "⚡",
-    unlocked: metrics.commits >= 1000,
+    unlocked: metrics.commits >= 150,
     progress: metrics.commits,
-    maxProgress: 1000,
+    maxProgress: 150,
   });
 
   achievements.push({
-    id: "commit-10000",
+    id: "commit-300",
     name: "Commit Master",
-    description: "Make 10,000 commits",
+    description: "Reach 300 sampled recent commits",
     icon: "🔥",
-    unlocked: metrics.commits >= 10000,
+    unlocked: metrics.commits >= 300,
     progress: metrics.commits,
-    maxProgress: 10000,
+    maxProgress: 300,
   });
 
   // Fork Achievements

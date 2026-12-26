@@ -1,38 +1,43 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { formatDateUTC, formatNumber } from "@/lib/format";
+import type { GitHubContributor, RepoDetails } from "@/lib/github";
 
 interface RepoDetailStatsProps {
-  repo: any;
-  contributors: any[];
+  repo: RepoDetails & { license?: { name?: string } | null };
+  contributors: GitHubContributor[];
 }
 
 export default function RepoDetailStats({
   repo,
   contributors,
 }: RepoDetailStatsProps) {
+  const safeContributors = Array.isArray(contributors) ? contributors : [];
+
   const stats = [
     {
       label: "Stars",
-      value: repo.stargazers_count,
+      value: repo.stargazers_count ?? 0,
       icon: "⭐",
       color: "#f59e0b",
     },
     {
       label: "Forks",
-      value: repo.forks_count,
+      value: repo.forks_count ?? 0,
       icon: "🍴",
       color: "#10b981",
     },
     {
       label: "Watchers",
-      value: repo.watchers_count,
+      // GitHub REST v3 watchers_count duplicates stargazers_count; subscribers_count is real watchers
+      value: repo.subscribers_count ?? 0,
       icon: "👁️",
       color: "#3b82f6",
     },
     {
       label: "Contributors",
-      value: contributors.length,
+      value: safeContributors.length,
       icon: "👥",
       color: "#8b5cf6",
     },
@@ -45,7 +50,9 @@ export default function RepoDetailStats({
       transition={{ duration: 0.5 }}
       className="w-full"
     >
-      <h3 className="text-xl font-bold mb-4 text-gray-100">Repository Statistics</h3>
+      <h3 className="text-xl font-bold mb-4 text-gray-100">
+        Repository Statistics
+      </h3>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
         {stats.map((stat, index) => (
@@ -58,14 +65,13 @@ export default function RepoDetailStats({
           >
             <div className="text-2xl mb-2">{stat.icon}</div>
             <p className="text-2xl font-bold" style={{ color: stat.color }}>
-              {stat.value.toLocaleString()}
+              {formatNumber(stat.value)}
             </p>
             <p className="text-sm text-gray-400 mt-1">{stat.label}</p>
           </motion.div>
         ))}
       </div>
 
-      {/* Repository Info */}
       <div className="space-y-4">
         {repo.description && (
           <div className="p-4 rounded-lg bg-gray-900/50 border border-gray-700">
@@ -90,7 +96,7 @@ export default function RepoDetailStats({
           <div className="p-4 rounded-lg bg-gray-900/50 border border-gray-700">
             <p className="text-sm text-gray-400 mb-2">Created</p>
             <p className="text-gray-200 font-semibold">
-              {new Date(repo.created_at).toLocaleDateString("en-US", {
+              {formatDateUTC(repo.created_at, {
                 year: "numeric",
                 month: "numeric",
                 day: "numeric",
@@ -100,7 +106,7 @@ export default function RepoDetailStats({
           <div className="p-4 rounded-lg bg-gray-900/50 border border-gray-700">
             <p className="text-sm text-gray-400 mb-2">Last Updated</p>
             <p className="text-gray-200 font-semibold">
-              {new Date(repo.updated_at).toLocaleDateString("en-US", {
+              {formatDateUTC(repo.updated_at, {
                 year: "numeric",
                 month: "numeric",
                 day: "numeric",

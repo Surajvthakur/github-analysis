@@ -15,10 +15,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className="dark">
-      <body
-        className="min-h-screen flex flex-col bg-black text-gray-100 relative"
-        suppressHydrationWarning={true}
-      >
+      <body className="min-h-screen flex flex-col bg-black text-gray-100 relative">
         {/* Ethereal Shadow Background - Applies to all pages */}
         <EtherealBackground />
 
@@ -91,7 +88,7 @@ export default function RootLayout({
         {/* Footer */}
         <footer className="bg-transparent relative z-10">
           <div className="max-w-7xl mx-auto px-4 py-4 text-sm text-gray-400">
-            © {new Date().getFullYear()} GitHub Analytics - Interactive Visualizations
+            © {new Date().getUTCFullYear()} GitHub Analytics - Interactive Visualizations
           </div>
         </footer>
       </body>
